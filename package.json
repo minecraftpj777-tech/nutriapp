@@ -1,0 +1,10 @@
+{
+  "name": "nutriapp",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev:web": "npm run dev -w web",
+    "test": "npm test -w @nutriapp/core && npm test -w web",
+    "typecheck": "npm run typecheck -w @nutriapp/core && npm run typecheck -w web && npm run typecheck -w mobile"
+  }
+}
