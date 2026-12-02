@@ -31,7 +31,17 @@ function List({ rows, empty }: { rows: Row[]; empty: string }) {
               <td>
                 <Link className="btn-link" href={`/pacientes/${p.id}`}>{p.name}</Link>
               </td>
-              <td>{a.kind === "online" ? "Online" : "Presencial"}</td>
+              <td>
+                {a.kind === "online" ? (
+                  a.videoUrl ? (
+                    <a className="btn-link" href={a.videoUrl} target="_blank" rel="noopener noreferrer">Online · abrir vídeo</a>
+                  ) : (
+                    "Online"
+                  )
+                ) : (
+                  "Presencial"
+                )}
+              </td>
               <td>{a.durationMin} min</td>
               <td>{a.status}</td>
               <td className="space-x-2 whitespace-nowrap">
@@ -124,6 +134,7 @@ export default async function AgendaPage() {
                   </select>
                 </label>
               </div>
+              <Field label="Enlace de videollamada (opcional)" name="videoUrl" placeholder="Si lo dejas vacío y es online, se crea uno" />
               <Field label="Notas" name="notes" />
             </ActionForm>
           )}

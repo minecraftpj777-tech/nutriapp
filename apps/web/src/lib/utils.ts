@@ -45,3 +45,8 @@ export function formatDateTime(iso: string): string {
     minute: "2-digit",
   });
 }
+
+/** Sala de videollamada única en Jitsi Meet (gratuito, sin instalar nada en el navegador). */
+export function jitsiUrl(): string {
+  return `https://meet.jit.si/NutriApp-${randomBytes(9).toString("hex")}`;
+}

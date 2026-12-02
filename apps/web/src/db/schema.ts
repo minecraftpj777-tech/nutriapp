@@ -12,6 +12,12 @@ export const users = sqliteTable("users", {
   passwordHash: text("password_hash").notNull(),
   name: text("name").notNull(),
   role: text("role", { enum: ["nutritionist", "client"] }).notNull(),
+  // Datos fiscales del nutricionista para las facturas
+  businessName: text("business_name"),
+  taxId: text("tax_id"),
+  address: text("address"),
+  vatPct: real("vat_pct").notNull().default(0),
+  invoiceNote: text("invoice_note"),
   createdAt: createdAt(),
 });
 
@@ -131,6 +137,7 @@ export const appointments = sqliteTable(
       .notNull()
       .default("programada"),
     notes: text("notes"),
+    videoUrl: text("video_url"),
     createdAt: createdAt(),
   },
   (t) => [index("appointments_nutritionist_idx").on(t.nutritionistId, t.startsAt)],
@@ -177,4 +184,44 @@ export const clientLogs = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [index("client_logs_patient_idx").on(t.patientId, t.date)],
+);
+
+export const labResults = sqliteTable(
+  "lab_results",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    patientId: integer("patient_id")
+      .notNull()
+      .references(() => patients.id, { onDelete: "cascade" }),
+    date: text("date").notNull(),
+    marker: text("marker").notNull(),
+    value: real("value").notNull(),
+    notes: text("notes"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("lab_results_patient_idx").on(t.patientId, t.marker, t.date)],
+);
+
+export const payments = sqliteTable(
+  "payments",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    nutritionistId: integer("nutritionist_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    patientId: integer("patient_id")
+      .notNull()
+      .references(() => patients.id, { onDelete: "restrict" }),
+    date: text("date").notNull(),
+    concept: text("concept").notNull(),
+    // Importes en céntimos para evitar errores de redondeo
+    baseCents: integer("base_cents").notNull(),
+    vatPct: real("vat_pct").notNull().default(0),
+    totalCents: integer("total_cents").notNull(),
+    method: text("method", { enum: ["efectivo", "tarjeta", "transferencia", "bizum"] }).notNull(),
+    sessions: integer("sessions").notNull().default(1),
+    invoiceNumber: text("invoice_number").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("payments_nutritionist_idx").on(t.nutritionistId, t.date)],
 );

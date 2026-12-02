@@ -5,7 +5,17 @@ import { redirect } from "next/navigation";
 import { and, eq, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
-import { ACTIVITY_LEVELS, MEAL_TYPES } from "@nutriapp/core";
+import {
+  ACTIVITY_LEVELS,
+  DIET_RESTRICTIONS,
+  MEAL_TYPES,
+  generatePlan,
+  labMarker,
+  nextInvoiceNumber,
+  parseEuros,
+  totalWithVat,
+  type Restriction,
+} from "@nutriapp/core";
 import {
   endSession,
   getOwnedPatient,
@@ -14,7 +24,7 @@ import {
   startSession,
   verifyPassword,
 } from "./auth";
-import { inviteCode, numOrNull, str, todayISO } from "./utils";
+import { inviteCode, jitsiUrl, numOrNull, str, todayISO } from "./utils";
 
 export type FormState = { error?: string; ok?: string } | undefined;
 
@@ -394,6 +404,10 @@ export async function createAppointmentAction(_: FormState, fd: FormData): Promi
   const durationMin = numOrNull(fd.get("durationMin")) ?? 45;
   if (!(durationMin >= 10 && durationMin <= 240)) return { error: "La duración debe estar entre 10 y 240 minutos" };
   const kind = fd.get("kind") === "online" ? "online" : "presencial";
+  let videoUrl = str(fd.get("videoUrl"));
+  if (videoUrl && !/^https:\/\/\S+$/.test(videoUrl)) return { error: "El enlace de videollamada debe empezar por https://" };
+  if (kind === "online" && !videoUrl) videoUrl = jitsiUrl();
+  if (kind === "presencial") videoUrl = null;
   db.insert(schema.appointments)
     .values({
       nutritionistId: me.id,
@@ -401,6 +415,7 @@ export async function createAppointmentAction(_: FormState, fd: FormData): Promi
       startsAt: starts.toISOString(),
       durationMin,
       kind,
+      videoUrl,
       notes: str(fd.get("notes")),
     })
     .run();
@@ -434,4 +449,157 @@ export async function sendMessageAction(_: FormState, fd: FormData): Promise<For
   revalidatePath(`/pacientes/${patientId}`);
   revalidatePath("/mensajes");
   return { ok: "Enviado" };
+}
+
+// ---------- Cantidades del plan ----------
+
+export async function updatePlanItemAction(fd: FormData) {
+  const me = await requireNutritionist();
+  const plan = ownedPlan(me.id, Number(fd.get("planId")));
+  if (!plan) return;
+  const grams = numOrNull(fd.get("grams"));
+  if (!(grams !== null && grams > 0 && grams <= 2000)) return;
+  db.update(schema.mealPlanItems)
+    .set({ grams })
+    .where(and(eq(schema.mealPlanItems.id, Number(fd.get("itemId"))), eq(schema.mealPlanItems.planId, plan.id)))
+    .run();
+  revalidatePath(`/pacientes/${plan.patientId}/planes/${plan.id}`);
+}
+
+// ---------- Generador automático ----------
+
+export async function generatePlanAction(_: FormState, fd: FormData): Promise<FormState> {
+  const me = await requireNutritionist();
+  const plan = ownedPlan(me.id, Number(fd.get("planId")));
+  if (!plan) return { error: "Plan no encontrado" };
+  const existing = db.select().from(schema.mealPlanItems).where(eq(schema.mealPlanItems.planId, plan.id)).get();
+  if (existing) return { error: "El plan ya tiene alimentos. Crea un plan nuevo para generarlo automáticamente." };
+  const target = numOrNull(fd.get("targetKcal")) ?? plan.targetKcal;
+  if (!(target !== null && target >= 800 && target <= 6000)) {
+    return { error: "Indica un objetivo entre 800 y 6000 kcal" };
+  }
+  const restrictions = (Object.keys(DIET_RESTRICTIONS) as Restriction[]).filter((r) => fd.get(r) === "on");
+  const variant = numOrNull(fd.get("variant")) ?? 0;
+  const foods = db
+    .select()
+    .from(schema.foods)
+    .where(or(isNull(schema.foods.nutritionistId), eq(schema.foods.nutritionistId, me.id)))
+    .all();
+  const items = generatePlan(target, foods, { restrictions, variant: Number.isFinite(variant) ? variant : 0 });
+  if (items.length === 0) return { error: "No hay alimentos suficientes con esas restricciones" };
+  db.transaction((tx) => {
+    tx.insert(schema.mealPlanItems)
+      .values(items.map((i) => ({ planId: plan.id, mealType: i.mealType, foodId: i.foodId, grams: i.grams })))
+      .run();
+    tx.update(schema.mealPlans).set({ targetKcal: target }).where(eq(schema.mealPlans.id, plan.id)).run();
+  });
+  revalidatePath(`/pacientes/${plan.patientId}/planes/${plan.id}`);
+  return { ok: `Propuesta generada con ${items.length} alimentos. Revísala y ajústala.` };
+}
+
+/** Borra todos los alimentos del plan (para volver a generarlo). */
+export async function clearPlanAction(fd: FormData) {
+  const me = await requireNutritionist();
+  const plan = ownedPlan(me.id, Number(fd.get("planId")));
+  if (!plan || fd.get("confirm") !== "on") return;
+  db.delete(schema.mealPlanItems).where(eq(schema.mealPlanItems.planId, plan.id)).run();
+  revalidatePath(`/pacientes/${plan.patientId}/planes/${plan.id}`);
+}
+
+// ---------- Analíticas ----------
+
+export async function addLabAction(_: FormState, fd: FormData): Promise<FormState> {
+  const me = await requireNutritionist();
+  const patientId = Number(fd.get("patientId"));
+  if (!getOwnedPatient(me.id, patientId)) return { error: "Paciente no encontrado" };
+  const marker = labMarker(String(fd.get("marker")));
+  if (!marker) return { error: "Elige un parámetro" };
+  const value = numOrNull(fd.get("value"));
+  if (!(value !== null && value >= 0 && value < 100000)) return { error: "Valor no válido" };
+  const date = str(fd.get("date")) ?? todayISO();
+  db.insert(schema.labResults).values({ patientId, marker: marker.id, value, date, notes: str(fd.get("notes")) }).run();
+  revalidatePath(`/pacientes/${patientId}`);
+  return { ok: `${marker.label} guardado` };
+}
+
+export async function deleteLabAction(fd: FormData) {
+  const me = await requireNutritionist();
+  const patientId = Number(fd.get("patientId"));
+  if (!getOwnedPatient(me.id, patientId)) return;
+  db.delete(schema.labResults)
+    .where(and(eq(schema.labResults.id, Number(fd.get("id"))), eq(schema.labResults.patientId, patientId)))
+    .run();
+  revalidatePath(`/pacientes/${patientId}`);
+}
+
+// ---------- Ajustes y facturación ----------
+
+export async function updateSettingsAction(_: FormState, fd: FormData): Promise<FormState> {
+  const me = await requireNutritionist();
+  const vatPct = numOrNull(fd.get("vatPct")) ?? 0;
+  if (!(vatPct >= 0 && vatPct <= 30)) return { error: "IVA no válido (0 a 30 %)" };
+  const name = str(fd.get("name"));
+  if (!name) return { error: "Escribe tu nombre" };
+  db.update(schema.users)
+    .set({
+      name,
+      businessName: str(fd.get("businessName")),
+      taxId: str(fd.get("taxId"))?.toUpperCase() ?? null,
+      address: str(fd.get("address")),
+      vatPct,
+      invoiceNote: str(fd.get("invoiceNote")),
+    })
+    .where(eq(schema.users.id, me.id))
+    .run();
+  revalidatePath("/", "layout");
+  return { ok: "Ajustes guardados" };
+}
+
+const METHODS = ["efectivo", "tarjeta", "transferencia", "bizum"] as const;
+
+export async function createPaymentAction(_: FormState, fd: FormData): Promise<FormState> {
+  const me = await requireNutritionist();
+  const patientId = Number(fd.get("patientId"));
+  if (!getOwnedPatient(me.id, patientId)) return { error: "Paciente no encontrado" };
+  const concept = str(fd.get("concept"));
+  if (!concept) return { error: "Escribe el concepto" };
+  const baseCents = parseEuros(String(fd.get("amount") ?? ""));
+  if (!(baseCents > 0 && baseCents <= 10_000_000)) return { error: "Importe no válido (por ejemplo 45 o 45,50)" };
+  const method = String(fd.get("method"));
+  if (!METHODS.includes(method as (typeof METHODS)[number])) return { error: "Forma de pago no válida" };
+  const sessions = numOrNull(fd.get("sessions")) ?? 1;
+  if (!(Number.isInteger(sessions) && sessions >= 0 && sessions <= 100)) return { error: "Número de sesiones no válido" };
+  const date = str(fd.get("date")) ?? todayISO();
+  const year = Number(date.slice(0, 4));
+  if (!(year >= 2000 && year <= 2100)) return { error: "Fecha no válida" };
+  const settings = db.select({ vatPct: schema.users.vatPct }).from(schema.users).where(eq(schema.users.id, me.id)).get();
+  const vatPct = settings?.vatPct ?? 0;
+  const { totalCents } = totalWithVat(baseCents, vatPct);
+  const payment = db.transaction((tx) => {
+    const numbers = tx
+      .select({ n: schema.payments.invoiceNumber })
+      .from(schema.payments)
+      .where(eq(schema.payments.nutritionistId, me.id))
+      .all()
+      .map((r) => r.n);
+    return tx
+      .insert(schema.payments)
+      .values({
+        nutritionistId: me.id,
+        patientId,
+        date,
+        concept,
+        baseCents,
+        vatPct,
+        totalCents,
+        method: method as (typeof METHODS)[number],
+        sessions,
+        invoiceNumber: nextInvoiceNumber(year, numbers),
+      })
+      .returning()
+      .get();
+  });
+  revalidatePath(`/pacientes/${patientId}`);
+  revalidatePath("/facturacion");
+  return { ok: `Cobro registrado. Factura ${payment.invoiceNumber}` };
 }

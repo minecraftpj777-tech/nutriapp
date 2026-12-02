@@ -13,6 +13,7 @@ export const GET = withClient((_req, { patient }) => {
       durationMin: schema.appointments.durationMin,
       kind: schema.appointments.kind,
       status: schema.appointments.status,
+      videoUrl: schema.appointments.videoUrl,
     })
     .from(schema.appointments)
     .where(and(eq(schema.appointments.patientId, patient.id), gte(schema.appointments.startsAt, from)))

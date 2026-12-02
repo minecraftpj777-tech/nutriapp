@@ -15,8 +15,16 @@ export function openDb(): DB {
   const sqlite = new Database(file);
   sqlite.pragma("journal_mode = WAL");
   sqlite.pragma("foreign_keys = ON");
+  sqlite.pragma("busy_timeout = 5000");
   const db = drizzle(sqlite, { schema });
-  migrate(db, { migrationsFolder: path.join(process.cwd(), "drizzle") });
+  const migrationsFolder = path.join(process.cwd(), "drizzle");
+  try {
+    migrate(db, { migrationsFolder });
+  } catch (e) {
+    // Si otro proceso aplicó las migraciones a la vez, al reintentar ya constan como aplicadas.
+    if (!(e instanceof Error) || !/already exists|duplicate column/i.test(String(e.cause ?? e.message))) throw e;
+    migrate(db, { migrationsFolder });
+  }
   seedFoods(db);
   return db;
 }

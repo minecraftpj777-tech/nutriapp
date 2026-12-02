@@ -54,7 +54,7 @@ try {
   await page.fill('input[name="password"]', "secreta123");
   await page.click("button:has-text('Crear cuenta')");
   await page.waitForURL("**/panel");
-  await page.getByText("Hola, Ana").waitFor();
+  await page.getByText("Hola, Ana").first().waitFor();
   step("registro de nutricionista y panel");
 
   await page.goto(BASE + "/pacientes/nuevo");
@@ -73,7 +73,7 @@ try {
   await page.goto(patientUrl + "?tab=mediciones");
   await page.fill('input[name="weightKg"]', "80");
   await page.click("button:has-text('Guardar')");
-  await page.getByText("Medición guardada").waitFor();
+  await page.getByText("Medición guardada").first().waitFor();
   step("medición guardada");
 
   await page.goto(patientUrl);
@@ -92,11 +92,77 @@ try {
   await page.click("button:has-text('Arroz blanco, crudo')");
   await page.fill('input[name="grams"]', "100");
   await page.click("button:has-text('Añadir')");
-  await page.getByText("Arroz blanco, crudo añadido").waitFor();
+  await page.getByText("Arroz blanco, crudo añadido").first().waitFor();
   await page.getByText("354 kcal").first().waitFor();
   await page.click("button:has-text('Activar en la app')");
-  await page.getByText("Activo en la app del cliente").waitFor();
+  await page.getByText("Activo en la app del cliente").first().waitFor();
   step("plan creado, alimento añadido (354 kcal) y activado");
+
+  // Generador automático en un plan nuevo
+  await page.goto(patientUrl + "?tab=planes");
+  await page.fill('input[name="title"]', "Plan generado");
+  await page.click("button:has-text('Crear y editar')");
+  await page.waitForURL(/\/planes\/\d+$/);
+  const genUrl = page.url();
+  await page.fill('input[name="targetKcal"]', "2000");
+  await page.check('input[name="vegetariano"]');
+  await page.click("button:has-text('Generar')");
+  await page.getByText("Vaciar plan para volver a generarlo").first().waitFor();
+  const kcalText = await page.locator("text=Energía del día").locator("xpath=..").textContent();
+  const kcal = Number(kcalText.match(/(\d+) kcal/)[1]);
+  assert.ok(Math.abs(kcal - 2000) <= 100, "kcal generadas " + kcal);
+  for (const meat of ["Pechuga de pollo", "Merluza", "Salmón", "Jamón", "Ternera", "Atún"]) {
+    assert.equal(await page.getByRole("cell", { name: new RegExp(meat) }).count(), 0, "vegetariano sin " + meat);
+  }
+  // editar cantidad
+  const firstGrams = page.locator('input[name="grams"][aria-label^="Gramos de"]').first();
+  await firstGrams.fill("123");
+  await page.locator("button[title='Guardar cantidad']").first().click();
+  await page.waitForFunction(() => document.querySelector('input[aria-label^="Gramos de"]')?.value === "123");
+  step(`generador automático vegetariano (${kcal} kcal) y edición de cantidades`);
+
+  // Analíticas
+  await page.goto(patientUrl + "?tab=analiticas");
+  await page.selectOption('select[name="marker"]', "glucosa");
+  await page.fill('input[name="value"]', "110");
+  await page.click("button:has-text('Guardar')");
+  await page.getByText("Glucosa en ayunas guardado").first().waitFor();
+  await page.getByText("(alto)").first().waitFor();
+  step("analítica registrada y marcada fuera de rango");
+
+  // Ajustes, cobro y factura
+  await page.goto(BASE + "/ajustes");
+  await page.fill('input[name="taxId"]', "12345678z");
+  await page.fill('input[name="vatPct"]', "21");
+  await page.fill('textarea[name="address"]', "Calle Mayor 1, Madrid");
+  await page.click("button:has-text('Guardar')");
+  await page.getByText("Ajustes guardados").first().waitFor();
+  await page.goto(patientUrl + "?tab=pagos");
+  await page.fill('input[name="concept"]', "Bono 4 consultas");
+  await page.fill('input[name="amount"]', "150,00");
+  await page.fill('input[name="sessions"]', "4");
+  await page.click("button:has-text('Guardar')");
+  const year = new Date().getFullYear();
+  await page.getByText(`Factura ${year}-0001`).first().waitFor();
+  await page.getByText("Le quedan").first().waitFor();
+  await page.goto(patientUrl + "?tab=pagos");
+  await page.click(`a:has-text('${year}-0001')`);
+  await page.getByText("NIF: 12345678Z").first().waitFor();
+  await page.getByText("181,50 €").first().waitFor(); // 150 + 21 %
+  await page.goto(BASE + "/facturacion");
+  await page.getByText(`${year}-0001`).first().waitFor();
+  step("cobro de bono con IVA y factura numerada");
+
+  // Cita online con enlace de vídeo
+  await page.goto(BASE + "/agenda");
+  const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+  await page.fill('input[name="date"]', tomorrow);
+  await page.selectOption('select[name="kind"]', "online");
+  await page.click("button:has-text('Guardar')");
+  await page.getByText("Cita creada").first().waitFor();
+  const video = await page.locator("a:has-text('abrir vídeo')").first().getAttribute("href");
+  assert.match(video, /^https:\/\/meet\.jit\.si\/NutriApp-[0-9a-f]{18}$/);
+  step("cita online con enlace de videollamada");
 
   // API móvil
   assert.equal((await api("GET", "/api/mobile/plan")).status, 401);
@@ -124,21 +190,27 @@ try {
   assert.equal((await api("POST", "/api/mobile/questionnaire", { consent: true, answers: { motivo: "Perder peso" } }, token)).status, 201);
   assert.equal((await api("POST", "/api/mobile/messages", { content: "Hola Ana" }, token)).status, 201);
   assert.equal((await api("GET", "/api/mobile/me", null, token)).data.questionnaireDone, true);
-  step("registros, peso, cuestionario y mensaje desde la app");
+  const appts = (await api("GET", "/api/mobile/appointments", null, token)).data.appointments;
+  assert.equal(appts.length, 1);
+  assert.equal(appts[0].videoUrl, video);
+  const labs = (await api("GET", "/api/mobile/labs", null, token)).data.labs;
+  assert.equal(labs[0].last.flag, "alto");
+  assert.ok(Array.isArray(plan.data.meals[0].items[0].swaps));
+  step("registros, peso, cuestionario, citas con vídeo y analíticas desde la app");
 
   await page.goto(BASE + "/mensajes");
-  await page.getByText("Pedro Prueba").waitFor();
+  await page.getByText("Pedro Prueba").first().waitFor();
   await page.goto(patientUrl + "?tab=chat");
-  await page.getByText("Hola Ana").waitFor();
+  await page.getByText("Hola Ana").first().waitFor();
   await page.fill('textarea[name="content"]', "Hola Pedro, ¡bien hecho!");
   await page.click("button:has-text('Enviar')");
-  await page.getByText("Enviado").waitFor();
+  await page.getByText("Enviado").first().waitFor();
   const msgs = await api("GET", "/api/mobile/messages", null, token);
   assert.equal(msgs.data.messages.at(-1).content, "Hola Pedro, ¡bien hecho!");
   await page.goto(patientUrl + "?tab=cuestionario");
-  await page.getByText("Perder peso").waitFor();
+  await page.getByText("Perder peso").first().waitFor();
   await page.goto(patientUrl + "?tab=registros");
-  await page.getByText("Tortilla y ensalada").waitFor();
+  await page.getByText("Tortilla y ensalada").first().waitFor();
   step("chat en ambos sentidos, cuestionario y registros visibles en el panel");
 
   // Aislamiento entre nutricionistas

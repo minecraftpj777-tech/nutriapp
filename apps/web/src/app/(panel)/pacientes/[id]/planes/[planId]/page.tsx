@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, asc, eq, isNull, or } from "drizzle-orm";
-import { MEAL_TYPES, energySplit, formatGrams, nutrientsFor, planTotals, roundNutrients, shoppingList } from "@nutriapp/core";
+import { DIET_RESTRICTIONS, MEAL_TYPES, energySplit, formatGrams, nutrientsFor, planTotals, roundNutrients, shoppingList } from "@nutriapp/core";
 import { db, schema } from "@/db";
 import { getOwnedPatient, requireNutritionist } from "@/lib/auth";
 import {
   activatePlanAction,
   addPlanItemAction,
+  clearPlanAction,
+  generatePlanAction,
+  updatePlanItemAction,
   duplicatePlanAction,
   removePlanItemAction,
   updatePlanAction,
@@ -120,7 +123,23 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
                         return (
                           <tr key={r.item.id}>
                             <td>{r.food.name}</td>
-                            <td className="w-20">{fmt(r.item.grams)} g</td>
+                            <td className="w-28">
+                              <span className="hidden print:inline">{fmt(r.item.grams)} g</span>
+                              <form action={updatePlanItemAction} className="flex items-center gap-1 print:hidden">
+                                <input type="hidden" name="planId" value={plan.id} />
+                                <input type="hidden" name="itemId" value={r.item.id} />
+                                <input
+                                  className="w-16 rounded border border-slate-200 px-1 py-0.5 text-right text-sm"
+                                  name="grams"
+                                  type="number"
+                                  min={1}
+                                  max={2000}
+                                  defaultValue={r.item.grams}
+                                  aria-label={`Gramos de ${r.food.name}`}
+                                />
+                                <button className="text-xs text-brand-700 hover:underline" title="Guardar cantidad">g ✓</button>
+                              </form>
+                            </td>
                             <td className="w-24 text-slate-600">{n.kcal} kcal</td>
                             <td className="w-48 text-xs text-slate-500">
                               P {fmt(n.protein)} · H {fmt(n.carbs)} · G {fmt(n.fat)}
@@ -144,6 +163,46 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
         </div>
 
         <div className="space-y-4 print:hidden">
+          {rows.length === 0 ? (
+            <div className="card">
+              <h2 className="mb-1 font-semibold">Generar propuesta automática</h2>
+              <p className="mb-3 text-xs text-slate-500">
+                Reparte las calorías en 5 comidas con alimentos de tu base. Después puedes ajustar cantidades y cambiar alimentos.
+              </p>
+              <ActionForm action={generatePlanAction} submitLabel="Generar" className="space-y-3">
+                <input type="hidden" name="planId" value={plan.id} />
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Objetivo (kcal/día)" name="targetKcal" type="number" defaultValue={plan.targetKcal} required />
+                  <label>
+                    <span className="label">Variante de menú</span>
+                    <select className="input" name="variant" defaultValue="0">
+                      {[0, 1, 2, 3, 4, 5].map((v) => (
+                        <option key={v} value={v}>Opción {v + 1}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <div className="grid grid-cols-2 gap-1 text-sm">
+                  {Object.entries(DIET_RESTRICTIONS).map(([k, v]) => (
+                    <label key={k} className="flex items-center gap-2">
+                      <input type="checkbox" name={k} /> {v.label}
+                    </label>
+                  ))}
+                </div>
+              </ActionForm>
+            </div>
+          ) : (
+            <details className="card">
+              <summary className="cursor-pointer text-sm font-medium text-slate-700">Vaciar plan para volver a generarlo</summary>
+              <form action={clearPlanAction} className="mt-3 space-y-2 text-sm">
+                <input type="hidden" name="planId" value={plan.id} />
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" name="confirm" required /> Sí, quitar todos los alimentos de este plan
+                </label>
+                <button className="btn-secondary">Vaciar plan</button>
+              </form>
+            </details>
+          )}
           <div className="card">
             <h2 className="mb-3 font-semibold">Añadir alimento</h2>
             <ActionForm action={addPlanItemAction} submitLabel="Añadir" className="space-y-3">

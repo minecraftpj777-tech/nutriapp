@@ -47,7 +47,7 @@ export interface PlanResponse {
     id: string;
     label: string;
     totals: Nutrients | null;
-    items: { id: number; name: string; grams: number; nutrients: Nutrients }[];
+    items: { id: number; name: string; grams: number; nutrients: Nutrients; swaps: { foodId: number; name: string; grams: number }[] }[];
   }[];
   shopping?: ShoppingItem[];
 }
@@ -83,6 +83,16 @@ export interface Appointment {
   durationMin: number;
   kind: "presencial" | "online";
   status: string;
+  videoUrl: string | null;
+}
+
+export interface LabSummary {
+  id: string;
+  label: string;
+  unit: string;
+  range: string;
+  last: { date: string; value: number; flag: "bajo" | "normal" | "alto" };
+  history: { date: string; value: number }[];
 }
 
 export interface QuestionnaireResponse {

@@ -3,6 +3,10 @@ import { notFound } from "next/navigation";
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import {
   ACTIVITY_LEVELS,
+  LAB_MARKERS,
+  formatEuros,
+  labFlag,
+  labRangeText,
   ageFromBirthDate,
   bmi,
   bmiCategory,
@@ -13,6 +17,9 @@ import {
 import { db, schema } from "@/db";
 import { getOwnedPatient, requireNutritionist } from "@/lib/auth";
 import {
+  addLabAction,
+  createPaymentAction,
+  deleteLabAction,
   addMeasurementAction,
   addNoteAction,
   archivePatientAction,
@@ -34,7 +41,9 @@ const TABS = [
   { id: "mediciones", label: "Mediciones" },
   { id: "notas", label: "Notas" },
   { id: "planes", label: "Planes" },
+  { id: "analiticas", label: "Analíticas" },
   { id: "registros", label: "Registros del cliente" },
+  { id: "pagos", label: "Pagos" },
   { id: "cuestionario", label: "Cuestionario" },
   { id: "chat", label: "Chat" },
   { id: "datos", label: "Datos" },
@@ -101,6 +110,8 @@ export default async function PatientPage({
       {tab === "notas" && <Notes patientId={p.id} />}
       {tab === "planes" && <Plans patientId={p.id} />}
       {tab === "registros" && <ClientLogs patientId={p.id} />}
+      {tab === "analiticas" && <Labs patientId={p.id} />}
+      {tab === "pagos" && <Payments patientId={p.id} />}
       {tab === "cuestionario" && <Questionnaire patientId={p.id} />}
       {tab === "chat" && <Chat patientId={p.id} />}
       {tab === "datos" && (
@@ -461,6 +472,175 @@ function Chat({ patientId }: { patientId: number }) {
         <input type="hidden" name="patientId" value={patientId} />
         <textarea className="input" name="content" rows={2} placeholder="Escribe un mensaje…" required />
       </ActionForm>
+    </div>
+  );
+}
+
+function Labs({ patientId }: { patientId: number }) {
+  const rows = db
+    .select()
+    .from(schema.labResults)
+    .where(eq(schema.labResults.patientId, patientId))
+    .orderBy(asc(schema.labResults.date), asc(schema.labResults.id))
+    .all();
+  const markers = LAB_MARKERS.filter((m) => rows.some((r) => r.marker === m.id));
+  return (
+    <div className="grid gap-4 lg:grid-cols-3">
+      <div className="space-y-4 lg:col-span-2">
+        {markers.length === 0 && <p className="card text-sm text-slate-500">Sin analíticas registradas.</p>}
+        {markers.map((m) => {
+          const data = rows.filter((r) => r.marker === m.id);
+          const last = data.at(-1)!;
+          const flag = labFlag(m, last.value);
+          return (
+            <div key={m.id} className="card">
+              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="font-semibold">{m.label}</h2>
+                <p className="text-sm">
+                  Último: <b>{String(last.value).replace(".", ",")} {m.unit}</b>{" "}
+                  <span className={flag === "normal" ? "text-brand-700" : "text-amber-600"}>({flag})</span>
+                  <span className="text-xs text-slate-500"> · referencia {labRangeText(m)}</span>
+                </p>
+              </div>
+              <ProgressChart data={data.map((d) => ({ date: d.date, value: d.value }))} unit={m.unit} color="#7c3aed" />
+              <table className="table mt-2">
+                <tbody>
+                  {[...data].reverse().map((d) => (
+                    <tr key={d.id}>
+                      <td>{formatDate(d.date)}</td>
+                      <td>
+                        {String(d.value).replace(".", ",")} {m.unit}
+                      </td>
+                      <td className="text-xs text-slate-500">{d.notes}</td>
+                      <td className="w-16">
+                        <form action={deleteLabAction}>
+                          <input type="hidden" name="patientId" value={patientId} />
+                          <input type="hidden" name="id" value={d.id} />
+                          <button className="text-xs text-red-600 hover:underline">Borrar</button>
+                        </form>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
+        })}
+      </div>
+      <div className="card h-fit">
+        <h2 className="mb-3 font-semibold">Añadir resultado</h2>
+        <ActionForm action={addLabAction} resetOnOk className="space-y-3">
+          <input type="hidden" name="patientId" value={patientId} />
+          <label>
+            <span className="label">Parámetro</span>
+            <select className="input" name="marker" required>
+              {LAB_MARKERS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label} ({m.unit})
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Valor" name="value" type="number" step="0.01" required />
+            <Field label="Fecha" name="date" type="date" defaultValue={todayISO()} />
+          </div>
+          <Field label="Observaciones" name="notes" />
+        </ActionForm>
+        <p className="mt-3 text-xs text-slate-500">Los rangos de referencia son orientativos para adultos; usa los de tu laboratorio.</p>
+      </div>
+    </div>
+  );
+}
+
+function Payments({ patientId }: { patientId: number }) {
+  const rows = db
+    .select()
+    .from(schema.payments)
+    .where(eq(schema.payments.patientId, patientId))
+    .orderBy(desc(schema.payments.date), desc(schema.payments.id))
+    .all();
+  const done = db
+    .select({ id: schema.appointments.id })
+    .from(schema.appointments)
+    .where(and(eq(schema.appointments.patientId, patientId), eq(schema.appointments.status, "realizada")))
+    .all().length;
+  const paidSessions = rows.reduce((s, r) => s + r.sessions, 0);
+  const balance = paidSessions - done;
+  return (
+    <div className="grid gap-4 lg:grid-cols-3">
+      <div className="space-y-4 lg:col-span-2">
+        <div className="card text-sm">
+          Sesiones pagadas: <b>{paidSessions}</b> · Consultas realizadas: <b>{done}</b> ·{" "}
+          {balance >= 0 ? (
+            <span className="text-brand-700">
+              Le quedan <b>{balance}</b> {balance === 1 ? "sesión" : "sesiones"}
+            </span>
+          ) : (
+            <span className="text-amber-600">
+              Tiene <b>{-balance}</b> {balance === -1 ? "consulta pendiente" : "consultas pendientes"} de pago
+            </span>
+          )}
+        </div>
+        <div className="card p-0">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Factura</th>
+                <th>Concepto</th>
+                <th>Sesiones</th>
+                <th>Total</th>
+                <th>Pago</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id}>
+                  <td>{formatDate(r.date)}</td>
+                  <td>
+                    <Link className="btn-link" href={`/facturacion/${r.id}`}>{r.invoiceNumber}</Link>
+                  </td>
+                  <td>{r.concept}</td>
+                  <td>{r.sessions}</td>
+                  <td>{formatEuros(r.totalCents)}</td>
+                  <td className="capitalize">{r.method}</td>
+                </tr>
+              ))}
+              {rows.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="text-slate-500">Sin cobros registrados.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div className="card h-fit">
+        <h2 className="mb-3 font-semibold">Registrar cobro</h2>
+        <ActionForm action={createPaymentAction} resetOnOk className="space-y-3">
+          <input type="hidden" name="patientId" value={patientId} />
+          <Field label="Concepto" name="concept" defaultValue="Consulta de nutrición" required />
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Importe sin IVA (€)" name="amount" placeholder="45,00" required />
+            <Field label="Sesiones incluidas" name="sessions" type="number" defaultValue={1} />
+            <Field label="Fecha" name="date" type="date" defaultValue={todayISO()} />
+            <label>
+              <span className="label">Forma de pago</span>
+              <select className="input" name="method" defaultValue="tarjeta">
+                <option value="tarjeta">Tarjeta</option>
+                <option value="efectivo">Efectivo</option>
+                <option value="transferencia">Transferencia</option>
+                <option value="bizum">Bizum</option>
+              </select>
+            </label>
+          </div>
+        </ActionForm>
+        <p className="mt-3 text-xs text-slate-500">
+          Para un bono, pon el número de sesiones (por ejemplo 4). El IVA y tus datos fiscales se configuran en{" "}
+          <Link className="btn-link" href="/ajustes">Ajustes</Link>.
+        </p>
+      </div>
     </div>
   );
 }

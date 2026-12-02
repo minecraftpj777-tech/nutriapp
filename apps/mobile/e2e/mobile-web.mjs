@@ -41,32 +41,35 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
 
   await page.goto("http://127.0.0.1:8099/");
-  await page.getByText("Crear cuenta con mi código").waitFor();
+  await page.getByText("Crear cuenta con mi código").first().waitFor();
   await page.getByPlaceholder("ABCD2345").waitFor({ state: "detached" });
   const inputs = page.locator("input");
   await inputs.nth(0).fill("cliente@nutriapp.es");
   await inputs.nth(1).fill("demo1234");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await page.getByText("Antes de empezar").waitFor();
+  await page.getByText("Antes de empezar").first().waitFor();
   step("login del cliente y paso al cuestionario inicial");
 
   await page.getByRole("button", { name: "Enviar y empezar" }).click();
-  await page.getByText("tienes que aceptar").waitFor();
+  await page.getByText("tienes que aceptar").first().waitFor();
   await page.getByRole("checkbox").click();
   await page.getByRole("button", { name: "Enviar y empezar" }).click();
-  await page.getByText("Plan semana 1").waitFor();
-  await page.getByText("Hola, Carlos").waitFor();
-  await page.getByText("Próxima cita").waitFor();
-  step("cuestionario con consentimiento obligatorio; plan visible con próxima cita");
+  await page.getByText("Plan semana 1").first().waitFor();
+  await page.getByText("Hola, Carlos").first().waitFor();
+  await page.getByText("Próxima cita").first().waitFor();
+  await page.getByText("Entrar a la videollamada").first().waitFor();
+  await page.getByText("Cambiar por…").first().click();
+  await page.getByText(/• .+: \d+ g/).first().waitFor();
+  step("cuestionario con consentimiento; plan con cambios equivalentes y cita con videollamada");
 
   await page.goto("http://127.0.0.1:8099/compra");
-  await page.getByText("Aceite de oliva virgen extra").waitFor();
-  await page.getByText("175 g").waitFor(); // (15 + 10) g x 7 días
+  await page.getByText("Aceite de oliva virgen extra").first().waitFor();
+  await page.getByText("175 g").first().waitFor(); // (15 + 10) g x 7 días
   step("lista de la compra semanal (aceite 175 g)");
 
   await page.goto("http://127.0.0.1:8099/diario");
   await page.getByText("+ 250 ml").click();
-  await page.getByText("0,25 de 2 L").waitFor();
+  await page.getByText("0,25 de 2 L").first().waitFor();
   step("registro de agua");
 
   await page.goto("http://127.0.0.1:8099/progreso");
@@ -74,19 +77,22 @@ try {
   await page.getByPlaceholder("Ej.: 72,5").fill("83,9");
   await page.getByRole("button", { name: "Guardar peso" }).click();
   await page.getByText("83,9 kg").first().waitFor();
-  step("progreso de peso y registro desde casa");
+  await page.getByText("Mis analíticas").first().waitFor();
+  await page.getByText("212 mg/dL").first().waitFor();
+  step("progreso de peso, registro desde casa y analíticas");
 
   await page.goto("http://127.0.0.1:8099/chat");
-  await page.getByText("¿puedo cambiar la merluza por salmón?").waitFor();
+  await page.getByText("¿puedo cambiar la merluza por salmón?").first().waitFor();
   await page.getByPlaceholder("Escribe un mensaje…").fill("Mensaje de prueba desde la app");
   await page.getByRole("button", { name: "Enviar" }).click();
-  await page.getByText("Mensaje de prueba desde la app").waitFor();
+  await page.getByText("Mensaje de prueba desde la app").first().waitFor();
   step("chat con la nutricionista");
 
   await page.goto("http://127.0.0.1:8099/cuenta");
-  await page.getByText("Tu nutricionista: Laura Gómez").waitFor();
+  await page.getByText("Tu nutricionista: Laura Gómez").first().waitFor();
+  await page.getByText("Entrar a la videollamada").first().waitFor();
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
-  await page.getByText("Crear cuenta con mi código").waitFor();
+  await page.getByText("Crear cuenta con mi código").first().waitFor();
   step("cuenta y cierre de sesión");
 
   if (errors.length) throw new Error("Errores en la página: " + errors.join(" | "));

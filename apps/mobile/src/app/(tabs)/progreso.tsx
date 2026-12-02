@@ -2,14 +2,20 @@ import { useCallback, useState } from "react";
 import { RefreshControl, ScrollView, Text, View } from "react-native";
 import { bmi, bmiCategory } from "@nutriapp/core";
 import { useAuth } from "@/lib/auth";
-import type { Measurement } from "@/lib/api";
+import type { LabSummary, Measurement } from "@/lib/api";
 import { useLoad } from "@/lib/useLoad";
 import { Button, Card, ErrorText, Input, Loading, Muted, s, Title } from "@/components/ui";
 import { colors, fmt } from "@/lib/theme";
 
 export default function ProgressScreen() {
   const { api, me } = useAuth();
-  const loader = useCallback(() => api<{ measurements: Measurement[] }>("/api/mobile/measurements"), [api]);
+  const loader = useCallback(async () => {
+    const [m, l] = await Promise.all([
+      api<{ measurements: Measurement[] }>("/api/mobile/measurements"),
+      api<{ labs: LabSummary[] }>("/api/mobile/labs"),
+    ]);
+    return { measurements: m.measurements, labs: l.labs };
+  }, [api]);
   const { data, error, loading, reload } = useLoad(loader);
   const [weight, setWeight] = useState("");
   const [busy, setBusy] = useState(false);
@@ -91,6 +97,26 @@ export default function ProgressScreen() {
         <Button title={busy ? "Guardando…" : "Guardar peso"} onPress={save} disabled={busy || !weight} />
         <Text style={{ marginTop: 8, fontSize: 12, color: colors.muted }}>Pésate en ayunas y a la misma hora para comparar mejor.</Text>
       </Card>
+
+      {data.labs.length > 0 && (
+        <Card>
+          <Title>Mis analíticas</Title>
+          {data.labs.map((l) => (
+            <View key={l.id} style={{ paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.border }}>
+              <View style={s.row}>
+                <Text style={{ flex: 1, color: colors.text }}>{l.label}</Text>
+                <Text style={{ fontWeight: "700", color: l.last.flag === "normal" ? colors.brandDark : colors.amber }}>
+                  {fmt(l.last.value)} {l.unit}
+                </Text>
+              </View>
+              <Text style={{ fontSize: 12, color: colors.muted }}>
+                {new Date(l.last.date + "T00:00:00").toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" })} · referencia {l.range}
+                {l.history.length > 1 ? ` · anterior ${fmt(l.history[l.history.length - 2].value)}` : ""}
+              </Text>
+            </View>
+          ))}
+        </Card>
+      )}
     </ScrollView>
   );
 }

@@ -59,7 +59,34 @@ async function main() {
   const at = new Date(today);
   at.setDate(at.getDate() + 2);
   at.setHours(10, 0, 0, 0);
-  db.insert(schema.appointments).values({ nutritionistId: nut.id, patientId: p.id, startsAt: at.toISOString(), kind: "online" }).run();
+  db.insert(schema.appointments)
+    .values({ nutritionistId: nut.id, patientId: p.id, startsAt: at.toISOString(), kind: "online", videoUrl: "https://meet.jit.si/NutriApp-demo-consulta" })
+    .run();
+  db.insert(schema.labResults)
+    .values([
+      { patientId: p.id, date: iso(56), marker: "glucosa", value: 108 },
+      { patientId: p.id, date: iso(7), marker: "glucosa", value: 96 },
+      { patientId: p.id, date: iso(7), marker: "colesterol_total", value: 212 },
+    ])
+    .run();
+  db.update(schema.users)
+    .set({ taxId: "00000000T", address: "Calle de Ejemplo 1, 28001 Madrid", invoiceNote: "Datos de demostración" })
+    .where(eq(schema.users.id, nut.id))
+    .run();
+  db.insert(schema.payments)
+    .values({
+      nutritionistId: nut.id,
+      patientId: p.id,
+      date: iso(56),
+      concept: "Bono 4 consultas",
+      baseCents: 16000,
+      vatPct: 0,
+      totalCents: 16000,
+      method: "tarjeta",
+      sessions: 4,
+      invoiceNumber: `${iso(56).slice(0, 4)}-0001`,
+    })
+    .run();
   db.insert(schema.messages).values([
     { patientId: p.id, sender: "nutritionist", content: "¡Hola Carlos! Ya tienes tu plan en la app." },
     { patientId: p.id, sender: "client", content: "Gracias, ¿puedo cambiar la merluza por salmón?" },

@@ -1,0 +1,8 @@
+**/node_modules
+**/.next
+**/data
+**/.expo
+**/dist
+.git
+apps/mobile/*
+!apps/mobile/package.json

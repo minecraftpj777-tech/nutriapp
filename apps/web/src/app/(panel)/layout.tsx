@@ -8,13 +8,15 @@ const NAV = [
   { href: "/agenda", label: "Agenda" },
   { href: "/mensajes", label: "Mensajes" },
   { href: "/alimentos", label: "Alimentos" },
+  { href: "/facturacion", label: "Facturación" },
+  { href: "/ajustes", label: "Ajustes" },
 ];
 
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   const me = await requireNutritionist();
   return (
     <div className="flex min-h-screen">
-      <aside className="flex w-56 shrink-0 flex-col border-r border-slate-200 bg-white p-4">
+      <aside className="flex w-56 print:hidden shrink-0 flex-col border-r border-slate-200 bg-white p-4">
         <Link href="/panel" className="mb-6 text-xl font-bold text-brand-700">
           NutriApp
         </Link>
@@ -33,7 +35,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
           </form>
         </div>
       </aside>
-      <main className="flex-1 overflow-x-auto p-8">{children}</main>
+      <main className="flex-1 overflow-x-auto p-8 print:p-0">{children}</main>
     </div>
   );
 }

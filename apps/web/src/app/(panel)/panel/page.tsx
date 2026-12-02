@@ -78,7 +78,12 @@ export default async function Dashboard() {
                 <li key={a.id} className="flex justify-between py-2">
                   <Link className="btn-link" href={`/pacientes/${p.id}`}>{p.name}</Link>
                   <span className="text-slate-600">
-                    {formatDateTime(a.startsAt)} · {a.kind}
+                    {formatDateTime(a.startsAt)} ·{" "}
+                    {a.kind === "online" && a.videoUrl ? (
+                      <a className="btn-link" href={a.videoUrl} target="_blank" rel="noopener noreferrer">vídeo</a>
+                    ) : (
+                      a.kind
+                    )}
                   </span>
                 </li>
               ))}

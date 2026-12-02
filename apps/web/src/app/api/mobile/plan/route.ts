@@ -1,5 +1,5 @@
-import { and, eq } from "drizzle-orm";
-import { MEAL_TYPES, nutrientsFor, planTotals, roundNutrients, shoppingList } from "@nutriapp/core";
+import { and, eq, isNull, or } from "drizzle-orm";
+import { MEAL_TYPES, equivalents, nutrientsFor, planTotals, roundNutrients, shoppingList } from "@nutriapp/core";
 import { db, schema } from "@/db";
 import { json, options, withClient } from "@/lib/api";
 import { getPlanItems } from "@/lib/plans";
@@ -17,6 +17,12 @@ export const GET = withClient((_req, { patient }) => {
   const rows = getPlanItems(plan.id);
   const items = rows.map((r) => ({ mealType: r.item.mealType, grams: r.item.grams, food: r.food }));
   const totals = planTotals(items);
+  // Alimentos que el cliente puede usar como cambio (misma categoría y misma energía)
+  const pool = db
+    .select()
+    .from(schema.foods)
+    .where(or(isNull(schema.foods.nutritionistId), eq(schema.foods.nutritionistId, patient.nutritionistId)))
+    .all();
   const meals = MEAL_TYPES.map((m) => ({
     id: m.id,
     label: m.label,
@@ -28,6 +34,7 @@ export const GET = withClient((_req, { patient }) => {
         name: r.food.name,
         grams: r.item.grams,
         nutrients: roundNutrients(nutrientsFor(r.food, r.item.grams)),
+        swaps: equivalents(r.food, r.item.grams, pool, 3),
       })),
   })).filter((m) => m.items.length > 0);
   return json({
