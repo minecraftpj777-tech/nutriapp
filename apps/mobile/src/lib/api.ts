@@ -1,0 +1,92 @@
+import type { Nutrients, ShoppingItem } from "@nutriapp/core";
+
+// Dirección del servidor (panel web). En el móvil de pruebas usa la IP local del ordenador, p. ej. http://192.168.1.20:3000
+export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000").replace(/\/$/, "");
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+  ) {
+    super(message);
+  }
+}
+
+export async function request<T>(path: string, opts: { method?: "GET" | "POST"; body?: unknown; token?: string | null } = {}): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(API_URL + path, {
+      method: opts.method ?? "GET",
+      headers: {
+        "Content-Type": "application/json",
+        ...(opts.token ? { Authorization: `Bearer ${opts.token}` } : {}),
+      },
+      body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+    });
+  } catch {
+    throw new ApiError("No se puede conectar con el servidor. Revisa tu conexión.", 0);
+  }
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError((data && data.error) || "Ha ocurrido un error", res.status);
+  return data as T;
+}
+
+export interface Me {
+  name: string;
+  email: string;
+  nutritionist: string | null;
+  heightCm: number | null;
+  goal: string | null;
+  questionnaireDone: boolean;
+}
+
+export interface PlanResponse {
+  plan: { id: number; title: string; notes: string | null; targetKcal: number | null } | null;
+  day?: Nutrients;
+  meals?: {
+    id: string;
+    label: string;
+    totals: Nutrients | null;
+    items: { id: number; name: string; grams: number; nutrients: Nutrients }[];
+  }[];
+  shopping?: ShoppingItem[];
+}
+
+export interface Measurement {
+  id: number;
+  date: string;
+  weightKg: number | null;
+  bodyFatPct: number | null;
+  waistCm: number | null;
+  source: "consulta" | "paciente";
+}
+
+export interface Log {
+  id: number;
+  date: string;
+  kind: "agua" | "comida" | "habito";
+  mealType: string | null;
+  value: number | null;
+  note: string | null;
+}
+
+export interface Message {
+  id: number;
+  sender: "nutritionist" | "client";
+  content: string;
+  createdAt: string;
+}
+
+export interface Appointment {
+  id: number;
+  startsAt: string;
+  durationMin: number;
+  kind: "presencial" | "online";
+  status: string;
+}
+
+export interface QuestionnaireResponse {
+  questions: { id: string; label: string }[];
+  consentText: string;
+  answers: Record<string, string> | null;
+}

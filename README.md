@@ -30,14 +30,16 @@ cd apps/mobile
 EXPO_PUBLIC_API_URL=http://TU_IP_LOCAL:3000 npx expo start
 ```
 
-Abre la app con Expo Go en el móvil (misma red wifi que el ordenador).
+Instala **Expo Go** en el móvil, conéctalo a la misma wifi que el ordenador y escanea el código QR que aparece.
+`TU_IP_LOCAL` es la IP del ordenador en la red (por ejemplo `192.168.1.20`). Entra con la cuenta de cliente
+de demostración o crea una nueva con el código de invitación que aparece en la ficha del paciente.
 
 ## Pruebas
 
 ```bash
-npm test                      # pruebas unitarias de cálculos
-npm run build -w web && npm run e2e -w web   # prueba de extremo a extremo (necesita Google Chrome)
-npm run typecheck
+npm test          # pruebas unitarias de los cálculos nutricionales
+npm run typecheck # comprobación de tipos de web, móvil y cálculos
+npm run e2e       # pruebas de extremo a extremo del panel web y de la app móvil (necesita Google Chrome)
 ```
 
 ## Notas

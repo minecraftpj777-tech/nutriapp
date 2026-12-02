@@ -1,0 +1,102 @@
+// Prueba de la app del cliente (versión web del bundle de Expo) contra el servidor real.
+// Uso (desde la raíz):
+//   npm run build -w web
+//   EXPO_PUBLIC_API_URL=http://127.0.0.1:3100 npx expo export --platform web --output-dir /tmp/mobile-web (en apps/mobile)
+//   node apps/mobile/e2e/mobile-web.mjs /tmp/mobile-web
+import { spawn, execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { chromium } from "playwright-core";
+
+const webDir = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../../web");
+const dist = path.resolve(process.argv[2] ?? "/tmp/mobile-web");
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nutri-mobile-e2e-"));
+const env = { ...process.env, DATABASE_PATH: path.join(tmp, "db.sqlite"), SESSION_SECRET: "e2e-secret-e2e-secret-e2e-secret-1234", NODE_ENV: "production" };
+
+execFileSync("npx", ["tsx", "scripts/seed.ts"], { cwd: webDir, env, stdio: "inherit" });
+const nextBin = createRequire(path.join(webDir, "package.json")).resolve("next/dist/bin/next");
+const server = spawn(process.execPath, [nextBin, "start", "-p", "3100"], { cwd: webDir, env, stdio: "ignore" });
+
+const types = { ".js": "text/javascript", ".html": "text/html", ".ico": "image/x-icon", ".png": "image/png", ".ttf": "font/ttf", ".json": "application/json" };
+const statics = http.createServer((req, res) => {
+  let f = path.join(dist, decodeURIComponent(new URL(req.url, "http://x").pathname));
+  if (!f.startsWith(dist) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(dist, "index.html");
+  res.writeHead(200, { "Content-Type": types[path.extname(f)] ?? "application/octet-stream" });
+  fs.createReadStream(f).pipe(res);
+}).listen(8099);
+
+const step = (s) => console.log("✓", s);
+let browser;
+try {
+  for (let i = 0; i < 60; i++) {
+    try { await fetch("http://127.0.0.1:3100/login"); break; } catch { await new Promise((r) => setTimeout(r, 500)); }
+  }
+  browser = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? "/usr/bin/google-chrome", args: ["--no-sandbox"] });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(15000);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+
+  await page.goto("http://127.0.0.1:8099/");
+  await page.getByText("Crear cuenta con mi código").waitFor();
+  await page.getByPlaceholder("ABCD2345").waitFor({ state: "detached" });
+  const inputs = page.locator("input");
+  await inputs.nth(0).fill("cliente@nutriapp.es");
+  await inputs.nth(1).fill("demo1234");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await page.getByText("Antes de empezar").waitFor();
+  step("login del cliente y paso al cuestionario inicial");
+
+  await page.getByRole("button", { name: "Enviar y empezar" }).click();
+  await page.getByText("tienes que aceptar").waitFor();
+  await page.getByRole("checkbox").click();
+  await page.getByRole("button", { name: "Enviar y empezar" }).click();
+  await page.getByText("Plan semana 1").waitFor();
+  await page.getByText("Hola, Carlos").waitFor();
+  await page.getByText("Próxima cita").waitFor();
+  step("cuestionario con consentimiento obligatorio; plan visible con próxima cita");
+
+  await page.goto("http://127.0.0.1:8099/compra");
+  await page.getByText("Aceite de oliva virgen extra").waitFor();
+  await page.getByText("175 g").waitFor(); // (15 + 10) g x 7 días
+  step("lista de la compra semanal (aceite 175 g)");
+
+  await page.goto("http://127.0.0.1:8099/diario");
+  await page.getByText("+ 250 ml").click();
+  await page.getByText("0,25 de 2 L").waitFor();
+  step("registro de agua");
+
+  await page.goto("http://127.0.0.1:8099/progreso");
+  await page.getByText("84,3 kg").first().waitFor();
+  await page.getByPlaceholder("Ej.: 72,5").fill("83,9");
+  await page.getByRole("button", { name: "Guardar peso" }).click();
+  await page.getByText("83,9 kg").first().waitFor();
+  step("progreso de peso y registro desde casa");
+
+  await page.goto("http://127.0.0.1:8099/chat");
+  await page.getByText("¿puedo cambiar la merluza por salmón?").waitFor();
+  await page.getByPlaceholder("Escribe un mensaje…").fill("Mensaje de prueba desde la app");
+  await page.getByRole("button", { name: "Enviar" }).click();
+  await page.getByText("Mensaje de prueba desde la app").waitFor();
+  step("chat con la nutricionista");
+
+  await page.goto("http://127.0.0.1:8099/cuenta");
+  await page.getByText("Tu nutricionista: Laura Gómez").waitFor();
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await page.getByText("Crear cuenta con mi código").waitFor();
+  step("cuenta y cierre de sesión");
+
+  if (errors.length) throw new Error("Errores en la página: " + errors.join(" | "));
+  console.log("\nTodas las pruebas de la app móvil han pasado.");
+} catch (e) {
+  console.error("FALLO:", e);
+  process.exitCode = 1;
+} finally {
+  await browser?.close();
+  server.kill();
+  statics.close();
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
