@@ -1,7 +1,10 @@
 import type { Nutrients, ShoppingItem } from "@nutriapp/core";
 
+import { Platform } from "react-native";
+
 // Dirección del servidor (panel web). En el móvil de pruebas usa la IP local del ordenador, p. ej. http://192.168.1.20:3000
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000").replace(/\/$/, "");
+// En la versión web servida por el propio panel (/app) se usa el mismo dominio.
+export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? (Platform.OS === "web" ? "" : "http://localhost:3000")).replace(/\/$/, "");
 
 export class ApiError extends Error {
   constructor(

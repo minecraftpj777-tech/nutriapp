@@ -3,6 +3,6 @@
 **/data
 **/.expo
 **/dist
+apps/web/public/app
 .git
-apps/mobile/*
-!apps/mobile/package.json
+.env

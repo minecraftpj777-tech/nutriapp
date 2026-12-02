@@ -28,6 +28,7 @@ La guía de uso para el día a día está en [GUIA.md](GUIA.md).
 - Lista de la compra para 3, 7 o 14 días con casillas para marcar.
 - Diario de agua, comidas y hábitos; registro de peso con evolución; sus analíticas.
 - Chat con el nutricionista, próximas citas con botón de videollamada y recordatorios diarios de comidas.
+- También funciona en el navegador en `/app` del mismo servidor (útil en iPhone sin pasar por la App Store).
 
 ## Arrancar en local
 
@@ -38,6 +39,8 @@ npm install
 npm run db:seed -w web      # opcional: datos de demostración
 npm run dev:web             # http://localhost:3000
 ```
+
+Para servir también la app del cliente en `http://localhost:3000/app`, ejecuta antes `npm run build:client-web`.
 
 Cuentas de demostración (tras `db:seed`): nutricionista `demo@nutriapp.es` / `demo1234`,
 cliente `cliente@nutriapp.es` / `demo1234`.
@@ -53,6 +56,8 @@ Instala **Expo Go** en el móvil, conéctalo a la misma wifi que el ordenador y 
 `TU_IP_LOCAL` es la IP del ordenador en la red (por ejemplo `192.168.1.20`).
 
 ## Publicar en internet
+
+**Gratis:** sigue [PUBLICAR-GRATIS.md](PUBLICAR-GRATIS.md) (Oracle Cloud Always Free + DuckDNS + APK de Android + versión web para iPhone).
 
 ### Panel web y API (servidor con Docker)
 

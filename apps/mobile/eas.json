@@ -10,11 +10,24 @@
     },
     "preview": {
       "distribution": "internal",
-      "env": { "EXPO_PUBLIC_API_URL": "https://app.tudominio.es" }
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://app.tudominio.es"
+      }
     },
     "production": {
       "autoIncrement": true,
-      "env": { "EXPO_PUBLIC_API_URL": "https://app.tudominio.es" }
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://app.tudominio.es"
+      }
+    },
+    "apk": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://tunutri.duckdns.org"
+      }
     }
   },
   "submit": {

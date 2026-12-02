@@ -9,7 +9,9 @@
     "dev:web": "npm run dev -w web",
     "test": "npm test -w @nutriapp/core",
     "typecheck": "npm run typecheck -w @nutriapp/core && npm run typecheck -w web && npm run typecheck -w mobile",
-    "e2e": "npm run build -w web && npm run e2e -w web && cd apps/mobile && EXPO_OFFLINE=1 EXPO_PUBLIC_API_URL=http://127.0.0.1:3100 npx expo export --platform web --output-dir /tmp/mobile-web && cd ../.. && node apps/mobile/e2e/mobile-web.mjs /tmp/mobile-web",
-    "dev:mobile": "npm start -w mobile"
+    "e2e": "npm run build && npm run e2e -w web && node apps/mobile/e2e/mobile-web.mjs --same-origin",
+    "dev:mobile": "npm start -w mobile",
+    "build:client-web": "cd apps/mobile && EXPO_OFFLINE=1 EXPO_BASE_URL=/app npx expo export --platform web --output-dir ../web/public/app --clear",
+    "build": "npm run build:client-web && npm run build -w web"
   }
 }

@@ -12,7 +12,10 @@ import path from "node:path";
 import { chromium } from "playwright-core";
 
 const webDir = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../../web");
-const dist = path.resolve(process.argv[2] ?? "/tmp/mobile-web");
+// Con "--same-origin" se prueba la versión web que sirve el propio panel en /app.
+const sameOrigin = process.argv[2] === "--same-origin";
+const dist = path.resolve(sameOrigin ? "/nonexistent" : (process.argv[2] ?? "/tmp/mobile-web"));
+const APP = sameOrigin ? "http://127.0.0.1:3100/app" : "http://127.0.0.1:8099";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nutri-mobile-e2e-"));
 const env = { ...process.env, DATABASE_PATH: path.join(tmp, "db.sqlite"), SESSION_SECRET: "e2e-secret-e2e-secret-e2e-secret-1234", NODE_ENV: "production" };
 
@@ -26,7 +29,8 @@ const statics = http.createServer((req, res) => {
   if (!f.startsWith(dist) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(dist, "index.html");
   res.writeHead(200, { "Content-Type": types[path.extname(f)] ?? "application/octet-stream" });
   fs.createReadStream(f).pipe(res);
-}).listen(8099);
+});
+if (!sameOrigin) statics.listen(8099);
 
 const step = (s) => console.log("✓", s);
 let browser;
@@ -40,7 +44,7 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
 
-  await page.goto("http://127.0.0.1:8099/");
+  await page.goto(APP + "/");
   await page.getByText("Crear cuenta con mi código").first().waitFor();
   await page.getByPlaceholder("ABCD2345").waitFor({ state: "detached" });
   const inputs = page.locator("input");
@@ -62,17 +66,17 @@ try {
   await page.getByText(/• .+: \d+ g/).first().waitFor();
   step("cuestionario con consentimiento; plan con cambios equivalentes y cita con videollamada");
 
-  await page.goto("http://127.0.0.1:8099/compra");
+  await page.goto(APP + "/compra");
   await page.getByText("Aceite de oliva virgen extra").first().waitFor();
   await page.getByText("175 g").first().waitFor(); // (15 + 10) g x 7 días
   step("lista de la compra semanal (aceite 175 g)");
 
-  await page.goto("http://127.0.0.1:8099/diario");
+  await page.goto(APP + "/diario");
   await page.getByText("+ 250 ml").click();
   await page.getByText("0,25 de 2 L").first().waitFor();
   step("registro de agua");
 
-  await page.goto("http://127.0.0.1:8099/progreso");
+  await page.goto(APP + "/progreso");
   await page.getByText("84,3 kg").first().waitFor();
   await page.getByPlaceholder("Ej.: 72,5").fill("83,9");
   await page.getByRole("button", { name: "Guardar peso" }).click();
@@ -81,14 +85,14 @@ try {
   await page.getByText("212 mg/dL").first().waitFor();
   step("progreso de peso, registro desde casa y analíticas");
 
-  await page.goto("http://127.0.0.1:8099/chat");
+  await page.goto(APP + "/chat");
   await page.getByText("¿puedo cambiar la merluza por salmón?").first().waitFor();
   await page.getByPlaceholder("Escribe un mensaje…").fill("Mensaje de prueba desde la app");
   await page.getByRole("button", { name: "Enviar" }).click();
   await page.getByText("Mensaje de prueba desde la app").first().waitFor();
   step("chat con la nutricionista");
 
-  await page.goto("http://127.0.0.1:8099/cuenta");
+  await page.goto(APP + "/cuenta");
   await page.getByText("Tu nutricionista: Laura Gómez").first().waitFor();
   await page.getByText("Entrar a la videollamada").first().waitFor();
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
@@ -103,6 +107,6 @@ try {
 } finally {
   await browser?.close();
   server.kill();
-  statics.close();
+  if (!sameOrigin) statics.close();
   fs.rmSync(tmp, { recursive: true, force: true });
 }

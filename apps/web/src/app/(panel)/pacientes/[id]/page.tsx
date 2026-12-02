@@ -207,6 +207,10 @@ function Summary({ p, lastWeight, ms }: { p: Patient; lastWeight: number | null;
           <p className="text-xs text-slate-600">
             {p.userId ? "El cliente ya está conectado." : "Dáselo al cliente para que cree su cuenta en la app."}
           </p>
+          <p className="mt-2 text-xs text-slate-600">
+            Sin instalar nada (por ejemplo en iPhone), el cliente puede abrir la app en{" "}
+            <a className="btn-link" href="/app" target="_blank" rel="noopener noreferrer">/app</a> desde el navegador de su móvil.
+          </p>
         </div>
       </div>
     </div>
