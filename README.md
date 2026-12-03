@@ -91,7 +91,7 @@ No es necesaria: la web instalable en `/app` hace lo mismo salvo los recordatori
 
 ## Demostración sin servidor
 
-`npm run build:demo` (con el panel ya compilado) crea `apps/mobile/dist-demo/index.html`: la app del cliente en un solo archivo, con datos de ejemplo y sin servidor, para enseñarla con un enlace.
+`npm run build:demo` (con el panel ya compilado) crea `apps/mobile/dist-demo/index.html`: la app del cliente en un solo archivo y sin servidor, para enseñarla con un enlace. Empieza vacía: quien la prueba rellena sus datos y la app calcula sus calorías y le prepara el plan.
 
 ## Pruebas
 

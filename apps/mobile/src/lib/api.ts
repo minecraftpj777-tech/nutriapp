@@ -43,6 +43,7 @@ export interface Me {
   heightCm: number | null;
   goal: string | null;
   questionnaireDone: boolean;
+  energy: { restingKcal: number; totalKcal: number; targetKcal: number; goal: string | null } | null;
 }
 
 export interface PlanResponse {
@@ -104,4 +105,13 @@ export interface QuestionnaireResponse {
   questions: { id: string; label: string }[];
   consentText: string;
   answers: Record<string, string> | null;
+  profile: {
+    sex: "hombre" | "mujer" | null;
+    birthDate: string;
+    heightCm: number | null;
+    weightKg: number | null;
+    activityLevel: string;
+    goal: string | null;
+    allergies: string;
+  };
 }

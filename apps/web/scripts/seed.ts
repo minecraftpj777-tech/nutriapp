@@ -28,7 +28,7 @@ async function main() {
       sex: "hombre",
       heightCm: 178,
       activityLevel: "moderado",
-      goal: "Pérdida de grasa",
+      goal: "Perder peso",
       allergies: "Ninguna",
     })
     .returning()

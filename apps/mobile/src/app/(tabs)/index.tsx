@@ -24,6 +24,15 @@ export default function PlanScreen() {
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content} refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} />}>
       <Text style={{ fontSize: 22, fontWeight: "700", color: colors.text }}>Hola, {me?.name.split(" ")[0] ?? ""}</Text>
+      {me?.energy && (
+        <Card>
+          <Muted>Tus calorías del día{me.energy.goal ? ` · ${me.energy.goal}` : ""}</Muted>
+          <Text style={{ fontSize: 26, fontWeight: "700", color: colors.brandDark }}>{me.energy.targetKcal.toLocaleString("es-ES")} kcal</Text>
+          <Muted>
+            Gasto en reposo {me.energy.restingKcal.toLocaleString("es-ES")} kcal · con tu actividad {me.energy.totalKcal.toLocaleString("es-ES")} kcal
+          </Muted>
+        </Card>
+      )}
       {next && (
         <Card style={{ backgroundColor: colors.brandLight, borderColor: colors.brandLight }}>
           <Text style={{ fontWeight: "600", color: colors.brandDark }}>Próxima cita</Text>

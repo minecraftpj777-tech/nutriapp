@@ -41,10 +41,10 @@ export default function Login() {
           {DEMO && (
             <View style={{ marginBottom: 16, padding: 14, borderRadius: 12, backgroundColor: colors.brandLight }}>
               <Text style={{ fontWeight: "600", color: colors.brandDark, marginBottom: 4 }}>Versión de demostración</Text>
-              <Muted>Datos de ejemplo de un paciente ficticio. Puedes tocarlo todo: no se guarda nada.</Muted>
+              <Muted>Empiezas desde cero: rellenas tus datos y la app te prepara tu plan. No se guarda nada.</Muted>
               <View style={{ marginTop: 10 }}>
                 <Button
-                  title={busy ? "Un momento…" : "Entrar en la demo"}
+                  title={busy ? "Un momento…" : "Empezar la demo"}
                   disabled={busy}
                   onPress={() => {
                     setMode("login");

@@ -52,14 +52,17 @@ try {
   await inputs.nth(1).fill("demo1234");
   await page.getByRole("button", { name: "Entrar" }).click();
   await page.getByText("Antes de empezar").first().waitFor();
+  // Sus datos ya los tenía la nutricionista: aparecen rellenos
+  await page.getByPlaceholder("31/12/1990").and(page.locator('[value="12/04/1990"]')).waitFor();
   step("login del cliente y paso al cuestionario inicial");
 
-  await page.getByRole("button", { name: "Enviar y empezar" }).click();
+  await page.getByRole("button", { name: "Crear mi plan" }).click();
   await page.getByText("tienes que aceptar").first().waitFor();
-  await page.getByRole("checkbox").click();
-  await page.getByRole("button", { name: "Enviar y empezar" }).click();
+  await page.getByRole("checkbox").last().click();
+  await page.getByRole("button", { name: "Crear mi plan" }).click();
   await page.getByText("Plan semana 1").first().waitFor();
   await page.getByText("Hola, Carlos").first().waitFor();
+  await page.getByText("Tus calorías del día · Perder peso").first().waitFor();
   await page.getByText("Próxima cita").first().waitFor();
   await page.getByText("Entrar a la videollamada").first().waitFor();
   await page.getByText("Cambiar por…").first().click();
@@ -98,6 +101,39 @@ try {
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
   await page.getByText("Crear cuenta con mi código").first().waitFor();
   step("cuenta y cierre de sesión");
+
+  // Cliente nuevo sin plan: rellena sus datos y la app le prepara un plan inicial con sus calorías
+  await page.getByText("Crear cuenta con mi código").first().click();
+  await page.getByPlaceholder("ABCD2345").fill("DEMO6789");
+  await page.locator("input").nth(1).fill("marta@test.es");
+  await page.locator("input").nth(2).fill("marta12345");
+  await page.getByRole("button", { name: "Crear cuenta" }).click();
+  await page.getByText("Tus datos").first().waitFor();
+  await page.getByPlaceholder("31/12/1990").fill("");
+  await page.getByPlaceholder("70,5").fill("64");
+  await page.getByPlaceholder("170").fill("164");
+  await page.getByRole("radio", { name: "Mujer" }).click();
+  await page.getByRole("radio", { name: "Ligero (1-3 días/semana)" }).click();
+  await page.getByRole("radio", { name: "Perder peso" }).click();
+  await page.getByRole("checkbox", { name: "Vegetariano" }).click();
+  await page.getByRole("checkbox").last().click(); // consentimiento
+  await page.getByRole("button", { name: "Crear mi plan" }).click();
+  await page.getByText("Escribe tu fecha de nacimiento así: 31/12/1990").first().waitFor();
+  await page.getByPlaceholder("31/12/1990").fill("03/09/1995");
+  await page.getByRole("button", { name: "Crear mi plan" }).click();
+  await page.getByText("Plan inicial").first().waitFor();
+  const now = new Date();
+  const age = now.getFullYear() - 1995 - (now.getMonth() < 8 || (now.getMonth() === 8 && now.getDate() < 3) ? 1 : 0);
+  const kcal = Math.round(((10 * 64 + 6.25 * 164 - 5 * age - 161) * 1.375 * 0.85) / 10) * 10;
+  await page.getByText(new RegExp(`^${String(kcal).replace(/(\d)(\d{3})$/, "$1\\.?$2")} kcal$`)).first().waitFor();
+  const meat = await page.getByText(/Pollo|Ternera|Merluza|Salmón|Atún|Jamón|Pavo|Lomo/).count();
+  if (meat > 0) throw new Error("El plan vegetariano lleva carne o pescado");
+  await page.goto(APP + "/progreso");
+  await page.getByText("64 kg").first().waitFor();
+  step("cliente nuevo: rellena sus datos y recibe un plan vegetariano con sus calorías");
+  await page.goto(APP + "/cuenta");
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await page.getByText("Crear cuenta con mi código").first().waitFor();
 
   if (sameOrigin) {
     // Instalable desde el navegador (PWA): manifiesto, iconos, service worker y aviso de instalación.

@@ -1,26 +1,42 @@
-// Modo demostración: la app funciona sin servidor, con datos de ejemplo en memoria.
-// Solo se activa al exportar con EXPO_PUBLIC_DEMO=1 (enlace de prueba). Los datos se
-// cargan desde window.__NUTRI_DEMO__ (una copia de lo que devuelve el servidor real).
+// Modo demostración: la app funciona sin servidor y empieza desde cero. El cliente rellena sus
+// datos y con ellos se calculan sus calorías, su plan, la lista de la compra y su progreso,
+// con las mismas fórmulas que usa el servidor. Solo se activa al exportar con EXPO_PUBLIC_DEMO=1.
+// La base de alimentos y las preguntas llegan en window.__NUTRI_DEMO__; nada se guarda.
+import {
+  DIET_RESTRICTIONS,
+  GOALS,
+  generatePlan,
+  planView,
+  profileEnergy,
+  validateProfile,
+  type GenFood,
+  type Profile,
+} from "@nutriapp/core";
 import { ApiError } from "./api";
 
 export const DEMO = process.env.EXPO_PUBLIC_DEMO === "1";
-export const DEMO_EMAIL = "cliente@nutriapp.es";
+export const DEMO_EMAIL = "demo@nutriapp.es";
 export const DEMO_PASSWORD = "demo1234";
-export const DEMO_CODE = "DEMO2345";
 
-interface Snapshot {
-  takenAt: string;
-  me: Record<string, unknown> & { questionnaireDone: boolean };
-  plan: unknown;
-  measurements: { id: number; date: string; weightKg: number | null; bodyFatPct: number | null; waistCm: number | null; source: string }[];
-  messages: { id: number; sender: string; content: string; createdAt: string }[];
-  appointments: { id: number; startsAt: string; durationMin: number; kind: string; status: string; videoUrl: string | null }[];
-  questionnaire: { questions: { id: string; label: string }[]; consentText: string; answers: Record<string, string> | null };
-  labs: unknown[];
+interface DemoData {
+  foods: GenFood[];
+  questions: { id: string; label: string }[];
+  consentText: string;
 }
 
-interface State extends Snapshot {
-  logs: { id: number; date: string; kind: string; mealType: string | null; value: number | null; note: string | null }[];
+interface Row {
+  id: number;
+}
+
+interface State {
+  data: DemoData;
+  name: string;
+  profile: Profile | null;
+  answers: Record<string, string> | null;
+  plan: { title: string; notes: string; targetKcal: number; items: { id: number; mealType: string; grams: number; food: GenFood }[] } | null;
+  measurements: (Row & { date: string; weightKg: number | null; bodyFatPct: null; waistCm: null; source: string })[];
+  logs: (Row & { date: string; kind: string; mealType: string | null; value: number | null; note: string | null })[];
+  messages: (Row & { sender: string; content: string; createdAt: string })[];
   nextId: number;
 }
 
@@ -33,16 +49,24 @@ function todayISO(): string {
 
 function load(): State {
   if (state) return state;
-  const snap = (globalThis as { __NUTRI_DEMO__?: Snapshot }).__NUTRI_DEMO__;
-  if (!snap) throw new ApiError("Faltan los datos de la demostración", 500);
-  const copy: Snapshot = JSON.parse(JSON.stringify(snap));
-  // Las citas y los mensajes se mueven para que sigan siendo "próximos" y "recientes".
-  const shift = Date.now() - new Date(copy.takenAt).getTime();
-  const move = (iso: string) => new Date(new Date(iso).getTime() + shift).toISOString();
-  copy.appointments = copy.appointments.map((a) => ({ ...a, startsAt: move(a.startsAt) }));
-  copy.messages = copy.messages.map((m) => ({ ...m, createdAt: move(m.createdAt) }));
-  state = { ...copy, logs: [], nextId: 100000 };
+  const data = (globalThis as { __NUTRI_DEMO__?: DemoData }).__NUTRI_DEMO__;
+  if (!data) throw new ApiError("Faltan los datos de la demostración", 500);
+  state = { data, name: "", profile: null, answers: null, plan: null, measurements: [], logs: [], messages: [], nextId: 1 };
   return state;
+}
+
+function lastWeight(s: State): number | null {
+  for (let i = s.measurements.length - 1; i >= 0; i--) {
+    const w = s.measurements[i].weightKg;
+    if (w !== null) return w;
+  }
+  return null;
+}
+
+function energy(s: State) {
+  if (!s.profile) return null;
+  const e = profileEnergy({ ...s.profile, weightKg: lastWeight(s) ?? s.profile.weightKg });
+  return { ...e, goal: GOALS[s.profile.goal].label };
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -57,25 +81,28 @@ export async function demoRequest<T>(path: string, opts: { method?: "GET" | "POS
   // Copia nueva en cada respuesta, como haría el servidor (React necesita objetos nuevos para refrescar).
   const ok = <R>(v: R) => JSON.parse(JSON.stringify(v)) as T;
 
-  if (route === "POST /login") {
-    const email = String(b.email ?? "").trim().toLowerCase();
-    if (email !== DEMO_EMAIL || b.password !== DEMO_PASSWORD) {
-      throw new ApiError(`En la demostración entra con ${DEMO_EMAIL} y la contraseña ${DEMO_PASSWORD}`, 401);
-    }
-    return ok({ token: "demo", name: s.me.name });
-  }
-  if (route === "POST /register") {
-    if (String(b.code ?? "").trim().toUpperCase() !== DEMO_CODE) throw new ApiError(`En la demostración usa el código ${DEMO_CODE}`, 404);
+  if (route === "POST /login" || route === "POST /register") {
     if (String(b.password ?? "").length < 8) throw new ApiError("La contraseña debe tener al menos 8 caracteres", 400);
-    return ok({ token: "demo", name: s.me.name });
+    return ok({ token: "demo", name: s.name });
   }
   if (opts.token !== "demo") throw new ApiError("Sesión caducada", 401);
 
   switch (route) {
     case "GET /me":
-      return ok(s.me);
-    case "GET /plan":
-      return ok(s.plan);
+      return ok({
+        name: s.name,
+        email: DEMO_EMAIL,
+        nutritionist: null,
+        heightCm: s.profile?.heightCm ?? null,
+        goal: s.profile ? GOALS[s.profile.goal].label : null,
+        questionnaireDone: s.profile !== null,
+        energy: energy(s),
+      });
+    case "GET /plan": {
+      if (!s.plan) return ok({ plan: null });
+      const { items, ...plan } = s.plan;
+      return ok({ plan: { id: 1, ...plan }, ...planView(items, s.data.foods) });
+    }
     case "GET /measurements":
       return ok({ measurements: s.measurements });
     case "POST /measurements": {
@@ -124,17 +151,49 @@ export async function demoRequest<T>(path: string, opts: { method?: "GET" | "POS
       return ok({ message });
     }
     case "GET /appointments":
-      return ok({ appointments: s.appointments });
+      return ok({ appointments: [] });
     case "GET /questionnaire":
-      return ok(s.questionnaire);
+      return ok({
+        questions: s.data.questions,
+        consentText: s.data.consentText,
+        answers: s.answers,
+        profile: { sex: null, birthDate: "", heightCm: null, weightKg: null, activityLevel: "", goal: null, allergies: "" },
+      });
     case "POST /questionnaire": {
       if (b.consent !== true) throw new ApiError("Debes aceptar el consentimiento de tratamiento de datos", 400);
-      s.questionnaire.answers = (b.answers ?? {}) as Record<string, string>;
-      s.me.questionnaireDone = true;
-      return ok({ ok: true });
+      const checked = validateProfile(b.profile);
+      if ("error" in checked) throw new ApiError(checked.error, 400);
+      const p = checked.profile;
+      const e = profileEnergy(p);
+      const generated = generatePlan(e.targetKcal, s.data.foods, { restrictions: p.restrictions });
+      if (generated.length === 0) throw new ApiError("No hay alimentos suficientes con esas restricciones", 400);
+      const byId = new Map(s.data.foods.map((f) => [f.id, f]));
+      s.name = typeof b.name === "string" && b.name.trim() ? b.name.trim().slice(0, 60) : "Cliente";
+      s.profile = p;
+      s.answers = (b.answers ?? {}) as Record<string, string>;
+      s.measurements = [{ id: s.nextId++, date: todayISO(), weightKg: p.weightKg, bodyFatPct: null, waistCm: null, source: "paciente" }];
+      const diet = p.restrictions.map((r) => DIET_RESTRICTIONS[r].label.toLowerCase()).join(", ");
+      s.plan = {
+        title: "Tu plan inicial",
+        targetKcal: e.targetKcal,
+        notes:
+          `Calculado con tus datos para ${GOALS[p.goal].label.toLowerCase()}${diet ? ` (${diet})` : ""}. ` +
+          (p.allergies ? `Revisa que nada lleve: ${p.allergies}. ` : "") +
+          "Toca «Cambiar por…» en cualquier alimento para ver alternativas con las mismas calorías.",
+        items: generated.map((g) => ({ id: s.nextId++, mealType: g.mealType, grams: g.grams, food: byId.get(g.foodId)! })),
+      };
+      s.messages = [
+        {
+          id: s.nextId++,
+          sender: "nutritionist",
+          content: `¡Hola, ${s.name}! Ya tienes tu plan de ${e.targetKcal} kcal al día. Escríbeme por aquí cualquier duda.`,
+          createdAt: new Date().toISOString(),
+        },
+      ];
+      return ok({ ok: true, energy: e, planCreated: true });
     }
     case "GET /labs":
-      return ok({ labs: s.labs });
+      return ok({ labs: [] });
   }
   throw new ApiError("No disponible en la demostración", 404);
 }

@@ -1,5 +1,6 @@
 // Crea la demostración de la app del cliente en UN solo archivo HTML, que funciona sin servidor
-// (por ejemplo, para enseñarla con un enlace). Los datos de ejemplo se sacan del servidor real.
+// (por ejemplo, para enseñarla con un enlace). Empieza vacía: la base de alimentos y las preguntas
+// se sacan del servidor real y el plan se calcula en el navegador con los datos que da el cliente.
 //
 // Uso (desde la raíz, con el panel ya compilado: npm run build -w web):
 //   node apps/mobile/scripts/build-demo.mjs [salida.html]
@@ -39,21 +40,21 @@ try {
     if (!r.ok) throw new Error(`${p}: ${r.status}`);
     return r.json();
   };
-  snapshot = {
-    takenAt: new Date().toISOString(),
-    me: await get("/me"),
-    plan: await get("/plan"),
-    measurements: (await get("/measurements")).measurements,
-    messages: (await get("/messages")).messages,
-    appointments: (await get("/appointments")).appointments,
-    questionnaire: await get("/questionnaire"),
-    labs: (await get("/labs")).labs,
-  };
+  const q = await get("/questionnaire");
+  // Base de alimentos común (la misma con la que el servidor genera los planes)
+  const Database = createRequire(path.join(webDir, "package.json"))("better-sqlite3");
+  const sqlite = new Database(env.DATABASE_PATH, { readonly: true });
+  const foods = sqlite
+    .prepare("select id, name, category, kcal, protein, carbs, fat, fiber from foods where nutritionist_id is null order by id")
+    .all();
+  sqlite.close();
+  if (foods.length < 30) throw new Error("Faltan alimentos en la base");
+  snapshot = { foods, questions: q.questions, consentText: q.consentText };
 } finally {
   server.kill();
   fs.rmSync(tmp, { recursive: true, force: true });
 }
-console.log("✓ datos de ejemplo");
+console.log(`✓ base de alimentos (${snapshot.foods.length}) y preguntas`);
 
 // 2. Versión web en modo demostración (un solo archivo JS)
 const dist = fs.mkdtempSync(path.join(os.tmpdir(), "nutri-demo-web-"));
