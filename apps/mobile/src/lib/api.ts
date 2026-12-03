@@ -1,6 +1,7 @@
 import type { Nutrients, ShoppingItem } from "@nutriapp/core";
 
 import { Platform } from "react-native";
+import { DEMO, demoRequest } from "./demo";
 
 // Dirección del servidor (panel web). En el móvil de pruebas usa la IP local del ordenador, p. ej. http://192.168.1.20:3000
 // En la versión web servida por el propio panel (/app) se usa el mismo dominio.
@@ -16,6 +17,7 @@ export class ApiError extends Error {
 }
 
 export async function request<T>(path: string, opts: { method?: "GET" | "POST"; body?: unknown; token?: string | null } = {}): Promise<T> {
+  if (DEMO) return demoRequest<T>(path, opts);
   let res: Response;
   try {
     res = await fetch(API_URL + path, {

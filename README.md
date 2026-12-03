@@ -89,6 +89,10 @@ No es necesaria: la web instalable en `/app` hace lo mismo salvo los recordatori
 3. Desde `apps/mobile`: `npx eas-cli@latest build --platform all --profile production` y después
    `npx eas-cli@latest submit --platform all`.
 
+## Demostración sin servidor
+
+`npm run build:demo` (con el panel ya compilado) crea `apps/mobile/dist-demo/index.html`: la app del cliente en un solo archivo, con datos de ejemplo y sin servidor, para enseñarla con un enlace.
+
 ## Pruebas
 
 ```bash

@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth";
 import { Button, Card, ErrorText, Input, Muted, s } from "@/components/ui";
 import { colors } from "@/lib/theme";
 import { InstallHint } from "@/components/InstallHint";
+import { DEMO, DEMO_EMAIL, DEMO_PASSWORD } from "@/lib/demo";
 
 export default function Login() {
   const { login, register } = useAuth();
@@ -37,6 +38,28 @@ export default function Login() {
         <ScrollView contentContainerStyle={{ padding: 24, flexGrow: 1, justifyContent: "center" }} keyboardShouldPersistTaps="handled">
           <Text style={{ fontSize: 30, fontWeight: "700", color: colors.brandDark, textAlign: "center", marginBottom: 6 }}>NutriApp</Text>
           <Text style={{ textAlign: "center", color: colors.muted, marginBottom: 24 }}>Tu plan de alimentación, siempre contigo</Text>
+          {DEMO && (
+            <View style={{ marginBottom: 16, padding: 14, borderRadius: 12, backgroundColor: colors.brandLight }}>
+              <Text style={{ fontWeight: "600", color: colors.brandDark, marginBottom: 4 }}>Versión de demostración</Text>
+              <Muted>Datos de ejemplo de un paciente ficticio. Puedes tocarlo todo: no se guarda nada.</Muted>
+              <View style={{ marginTop: 10 }}>
+                <Button
+                  title={busy ? "Un momento…" : "Entrar en la demo"}
+                  disabled={busy}
+                  onPress={() => {
+                    setMode("login");
+                    setEmail(DEMO_EMAIL);
+                    setPassword(DEMO_PASSWORD);
+                    setError(null);
+                    setBusy(true);
+                    login(DEMO_EMAIL, DEMO_PASSWORD)
+                      .catch((e) => setError(e instanceof Error ? e.message : "Error"))
+                      .finally(() => setBusy(false));
+                  }}
+                />
+              </View>
+            </View>
+          )}
           <Card>
             <Text style={{ fontSize: 18, fontWeight: "600", marginBottom: 12 }}>
               {mode === "login" ? "Entrar" : "Crear mi cuenta"}
@@ -69,7 +92,7 @@ export default function Login() {
               {mode === "login" ? "Crear cuenta con mi código" : "Entrar con mi cuenta"}
             </Text>
           </View>
-          <InstallHint />
+          {!DEMO && <InstallHint />}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

@@ -12,6 +12,7 @@
     "e2e": "npm run build && npm run e2e -w web && node apps/mobile/e2e/mobile-web.mjs --same-origin",
     "dev:mobile": "npm start -w mobile",
     "build:client-web": "cd apps/mobile && EXPO_OFFLINE=1 EXPO_BASE_URL=/app npx expo export --platform web --output-dir ../web/public/app --clear && node scripts/pwa.mjs ../web/public/app",
-    "build": "npm run build:client-web && npm run build -w web"
+    "build": "npm run build:client-web && npm run build -w web",
+    "build:demo": "node apps/mobile/scripts/build-demo.mjs"
   }
 }
