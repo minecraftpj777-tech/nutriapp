@@ -3,7 +3,7 @@
 Aplicación para nutricionistas y sus clientes, en español.
 
 - **Panel web** (`apps/web`, Next.js) para el nutricionista.
-- **App móvil** (`apps/mobile`, Expo / React Native) para los clientes, en iOS y Android.
+- **App del cliente** (`apps/mobile`, Expo / React Native): se publica como **web instalable** en `/app` del mismo servidor (iPhone y Android, sin tiendas) y, si se quiere, también como app nativa.
 - **Cálculos compartidos** (`packages/core`): fórmulas nutricionales, generador de menús, equivalencias y facturación, con pruebas.
 
 La guía de uso para el día a día está en [GUIA.md](GUIA.md).
@@ -28,7 +28,7 @@ La guía de uso para el día a día está en [GUIA.md](GUIA.md).
 - Lista de la compra para 3, 7 o 14 días con casillas para marcar.
 - Diario de agua, comidas y hábitos; registro de peso con evolución; sus analíticas.
 - Chat con el nutricionista, próximas citas con botón de videollamada y recordatorios diarios de comidas.
-- También funciona en el navegador en `/app` del mismo servidor (útil en iPhone sin pasar por la App Store).
+- Web instalable (PWA) en `/app`: se añade a la pantalla de inicio, abre a pantalla completa, guarda la app para abrir rápido y explica al cliente cómo instalarla. El panel tiene un botón para copiar el mensaje con el enlace y el código.
 
 ## Arrancar en local
 
@@ -80,7 +80,9 @@ docker compose exec web node -e "require('better-sqlite3')('/data/nutriapp.db').
 docker compose cp web:/data/copia.db ./copia-$(date +%F).db
 ```
 
-### App móvil (App Store y Google Play)
+### App nativa (opcional: App Store y Google Play)
+
+No es necesaria: la web instalable en `/app` hace lo mismo salvo los recordatorios con notificaciones.
 
 1. Cambia `EXPO_PUBLIC_API_URL` en `apps/mobile/eas.json` por tu dominio.
 2. Crea una cuenta de Expo y las de desarrollador de Apple (99 $/año) y Google Play (25 $ una vez).

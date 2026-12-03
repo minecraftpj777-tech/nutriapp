@@ -99,6 +99,26 @@ try {
   await page.getByText("Crear cuenta con mi código").first().waitFor();
   step("cuenta y cierre de sesión");
 
+  if (sameOrigin) {
+    // Instalable desde el navegador (PWA): manifiesto, iconos, service worker y aviso de instalación.
+    const res = await fetch(APP + "/manifest.webmanifest");
+    const manifest = await res.json();
+    if (!res.ok || manifest.start_url !== "/app/" || manifest.display !== "standalone") throw new Error("Manifiesto incorrecto");
+    for (const icon of manifest.icons) {
+      const r = await fetch("http://127.0.0.1:3100" + icon.src);
+      if (!r.ok || !r.headers.get("content-type")?.includes("image/png")) throw new Error("Falta el icono " + icon.src);
+    }
+    const sw = await fetch(APP + "/sw.js");
+    if (!sw.ok || !sw.headers.get("content-type")?.includes("javascript")) throw new Error("Service worker no servido");
+    await page.goto(APP + "/");
+    await page.waitForFunction(async () => {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      return regs.some((r) => r.scope.endsWith("/app/") && r.active?.state === "activated");
+    });
+    await page.getByText("Tenla siempre a mano").first().waitFor();
+    step("se puede instalar desde el navegador (manifiesto, iconos, service worker y aviso)");
+  }
+
   if (errors.length) throw new Error("Errores en la página: " + errors.join(" | "));
   console.log("\nTodas las pruebas de la app móvil han pasado.");
 } catch (e) {

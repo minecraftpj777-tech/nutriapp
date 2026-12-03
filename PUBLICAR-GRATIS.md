@@ -1,14 +1,14 @@
 # Publicar NutriApp gratis
 
 Con estos pasos tienes el panel, la API y la app del cliente funcionando en internet sin pagar nada.
-Lo único que no tiene opción gratuita es la App Store de Apple; los clientes con iPhone usan la versión web.
+Tus clientes no necesitan instalar nada de ninguna tienda: la app del cliente es una web que se añade a la pantalla de inicio del móvil (iPhone y Android) y se abre como una app normal.
 
 | Pieza | Servicio gratuito |
 | --- | --- |
 | Servidor | Oracle Cloud "Always Free" (máquina virtual gratuita; piden tarjeta solo para verificar) |
 | Dirección web con HTTPS | DuckDNS (subdominio gratuito) + Caddy (certificado gratuito de Let's Encrypt) |
-| App para iPhone | Versión web en `https://tu-subdominio.duckdns.org/app`, se añade a la pantalla de inicio |
-| App para Android | Archivo APK generado con el plan gratuito de Expo, se instala sin Google Play |
+| App del cliente (iPhone y Android) | Web instalable en `https://tu-subdominio.duckdns.org/app`, sin tiendas de apps |
+| APK de Android (opcional) | Plan gratuito de Expo, solo si quieres recordatorios con notificaciones |
 
 ## 1. Crear el servidor (Oracle Cloud)
 
@@ -58,10 +58,17 @@ Para actualizar a una versión nueva: `git pull && docker compose up -d --build`
 
 ## 4. App para tus clientes
 
-**iPhone:** que abran `https://tunutri.duckdns.org/app` en Safari, pulsen *Compartir > Añadir a pantalla de inicio*.
-Funciona todo menos los recordatorios de comidas, que necesitan la app instalada.
+No hace falta App Store ni Google Play. En la ficha de cada paciente pulsa **Copiar mensaje para el cliente** y envíaselo
+(por WhatsApp o email): lleva el enlace y su código.
 
-**Android:** genera el APK una vez (necesitas una cuenta gratuita de Expo):
+- **iPhone:** abre `https://tunutri.duckdns.org/app` en Safari, *Compartir > Añadir a pantalla de inicio*.
+- **Android:** abre el enlace en Chrome y pulsa **Instalar NutriApp** (o menú ⋮ > *Instalar aplicación*).
+
+Queda un icono de NutriApp en el móvil que abre la app a pantalla completa. La propia app explica estos pasos al cliente.
+Funciona todo: plan, cambios de alimentos, lista de la compra, diario, peso, analíticas, chat y citas con videollamada.
+Lo único que no tiene la versión web son los recordatorios de comidas con notificaciones.
+
+**APK de Android (opcional, solo si quieres esos recordatorios):** genera el APK una vez (necesitas una cuenta gratuita de Expo):
 
 ```bash
 cd apps/mobile
@@ -70,7 +77,7 @@ npx eas-cli@latest build --platform android --profile apk
 ```
 
 Al terminar te da un enlace de descarga del APK. Pásaselo a tus clientes; al instalarlo, Android les pedirá permitir
-"instalar apps de origen desconocido". Los Android también pueden usar la versión web.
+"instalar apps de origen desconocido".
 
 ## Copias de seguridad
 

@@ -11,7 +11,7 @@
     "typecheck": "npm run typecheck -w @nutriapp/core && npm run typecheck -w web && npm run typecheck -w mobile",
     "e2e": "npm run build && npm run e2e -w web && node apps/mobile/e2e/mobile-web.mjs --same-origin",
     "dev:mobile": "npm start -w mobile",
-    "build:client-web": "cd apps/mobile && EXPO_OFFLINE=1 EXPO_BASE_URL=/app npx expo export --platform web --output-dir ../web/public/app --clear",
+    "build:client-web": "cd apps/mobile && EXPO_OFFLINE=1 EXPO_BASE_URL=/app npx expo export --platform web --output-dir ../web/public/app --clear && node scripts/pwa.mjs ../web/public/app",
     "build": "npm run build:client-web && npm run build -w web"
   }
 }

@@ -29,6 +29,7 @@ import {
   updatePatientAction,
 } from "@/lib/actions";
 import { ActionForm } from "@/components/ActionForm";
+import { ClientAppLink } from "@/components/ClientAppLink";
 import { Field, TextArea } from "@/components/Field";
 import { PageHeader } from "@/components/PageHeader";
 import { PatientFields } from "@/components/PatientForm";
@@ -207,10 +208,7 @@ function Summary({ p, lastWeight, ms }: { p: Patient; lastWeight: number | null;
           <p className="text-xs text-slate-600">
             {p.userId ? "El cliente ya está conectado." : "Dáselo al cliente para que cree su cuenta en la app."}
           </p>
-          <p className="mt-2 text-xs text-slate-600">
-            Sin instalar nada (por ejemplo en iPhone), el cliente puede abrir la app en{" "}
-            <a className="btn-link" href="/app" target="_blank" rel="noopener noreferrer">/app</a> desde el navegador de su móvil.
-          </p>
+          <ClientAppLink code={p.inviteCode} connected={Boolean(p.userId)} />
         </div>
       </div>
     </div>

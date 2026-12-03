@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/lib/auth";
 import { Button, Card, ErrorText, Input, Muted, s } from "@/components/ui";
 import { colors } from "@/lib/theme";
+import { InstallHint } from "@/components/InstallHint";
 
 export default function Login() {
   const { login, register } = useAuth();
@@ -68,6 +69,7 @@ export default function Login() {
               {mode === "login" ? "Crear cuenta con mi código" : "Entrar con mi cuenta"}
             </Text>
           </View>
+          <InstallHint />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

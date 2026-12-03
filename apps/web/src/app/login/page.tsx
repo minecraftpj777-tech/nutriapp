@@ -11,6 +11,9 @@ export default function LoginPage() {
       footer={
         <>
           ¿No tienes cuenta? <Link className="btn-link" href="/registro">Crear cuenta</Link>
+          <span className="mt-2 block">
+            ¿Eres paciente? <a className="btn-link" href="/app">Entra en tu app</a>
+          </span>
         </>
       }
     >

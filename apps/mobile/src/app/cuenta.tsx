@@ -7,6 +7,7 @@ import { useLoad } from "@/lib/useLoad";
 import { applyReminders, loadReminders, remindersSupported, type ReminderSettings } from "@/lib/reminders";
 import { Button, Card, ErrorText, Input, Muted, s, Title } from "@/components/ui";
 import { colors } from "@/lib/theme";
+import { InstallHint } from "@/components/InstallHint";
 
 export default function AccountScreen() {
   const { me, api, logout } = useAuth();
@@ -63,6 +64,8 @@ export default function AccountScreen() {
           </View>
         ))}
       </Card>
+
+      <InstallHint />
 
       {remindersSupported && rem && data && (
         <Card>

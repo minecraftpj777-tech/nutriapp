@@ -9,7 +9,7 @@
 ## Con cada paciente
 
 1. **Pacientes > Nuevo paciente**: nombre, sexo, fecha de nacimiento, altura y nivel de actividad.
-2. En su ficha verás un **código de 8 letras**. Dáselo al paciente: con él crea su cuenta en la app.
+2. En su ficha verás un **código de 8 letras**. Pulsa **Copiar mensaje para el cliente** y envíaselo: lleva el enlace a la app y el código. El paciente no instala nada de ninguna tienda; abre el enlace en el móvil, crea su cuenta con el código y la añade a su pantalla de inicio.
 3. **Mediciones**: apunta el peso y las medidas en cada consulta. En **Resumen** verás sus calorías diarias.
 4. **Planes > Nuevo plan**: pon el objetivo de calorías. Puedes **Generar** una propuesta automática
    (con restricciones como vegetariano o sin gluten) o añadir alimentos a mano. Ajusta los gramos en cada fila.
